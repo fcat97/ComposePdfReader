@@ -55,10 +55,7 @@ class PdfReaderState internal constructor(
         isLoading = true
         error = null
         try {
-            document?.close()
-            document = null
-            cacheMutex.withLock { cache.clear() }
-            thumbCacheMutex.withLock { thumbCache.clear() }
+            closeDocument()
             val doc = load()
             document = doc
             pageCount = doc.pageCount
@@ -154,14 +151,28 @@ class PdfReaderState internal constructor(
         return doc.pageLinks(pageIndex)
     }
 
+    /**
+     * Closes the open document, freeing its file and the memory pdfium holds for it, and leaves
+     * the state empty but usable: [open] works again afterwards. Use it when a state outlives the
+     * documents it shows; [dispose] is for when the state itself goes away.
+     */
+    suspend fun close() = openMutex.withLock {
+        closeDocument()
+        pageCount = 0
+        metadata = PdfMetadata()
+        error = null
+    }
+
+    private suspend fun closeDocument() {
+        document?.close()
+        document = null
+        cacheMutex.withLock { cache.clear() }
+        thumbCacheMutex.withLock { thumbCache.clear() }
+    }
+
     fun dispose() {
         scope.launch {
-            openMutex.withLock {
-                document?.close()
-                document = null
-                cacheMutex.withLock { cache.clear() }
-                thumbCacheMutex.withLock { thumbCache.clear() }
-            }
+            openMutex.withLock { closeDocument() }
         }.invokeOnCompletion { scope.cancel() }
     }
 

@@ -108,6 +108,32 @@ class OpenPdfDocumentTest {
         } finally { java.nio.file.Files.delete(path) }
     }
 
+    // A state shared by several screens outlives each document it shows; closing one must free
+    // its file and memory without disposing the state, which goes on to open the next.
+    @Test
+    fun closingReleasesTheFileAndTheStateOpensAgain() = runBlocking {
+        val descriptors = java.nio.file.Paths.get("/proc/self/fd")
+        val path = java.nio.file.Files.createTempFile("pdfium", ".pdf")
+        java.nio.file.Files.write(path, minimalPdf())
+        fun openOnIt(): Long = if (!java.nio.file.Files.isDirectory(descriptors)) 0L else java.nio.file.Files.list(descriptors).use { list ->
+            list.filter { runCatching { java.nio.file.Files.readSymbolicLink(it) == path }.getOrDefault(false) }.count()
+        }
+        val state = PdfReaderState()
+        try {
+            state.open(path.toString())
+            kotlin.test.assertEquals(1, state.pageCount)
+            state.close()
+            kotlin.test.assertEquals(0, state.pageCount)
+            kotlin.test.assertEquals("", state.pageText(0))
+            kotlin.test.assertEquals(0L, openOnIt(), "the file is still open after close")
+            state.open(path.toString())
+            kotlin.test.assertEquals(1, state.pageCount)
+        } finally {
+            state.dispose()
+            java.nio.file.Files.delete(path)
+        }
+    }
+
     @Test
     fun aWrongPasswordFailsAndTheRightOneOpens() = runBlocking {
         val path = java.nio.file.Files.createTempFile("encrypted", ".pdf")
