@@ -16,6 +16,8 @@ internal object PdfiumBridge {
     @JvmStatic external fun nOpenFile(path: String): Long
     @JvmStatic external fun nOpenDocumentFromFile(source: Long, password: String?): Long
     @JvmStatic external fun nCloseFile(source: Long)
+    @JvmStatic external fun nOutline(doc: Long): Array<Any>?
+    @JvmStatic external fun nPageBoxes(page: Long): FloatArray?
     @JvmStatic external fun nGetLastError(): Int
     @JvmStatic external fun nGetPageCount(doc: Long): Int
     @JvmStatic external fun nGetMeta(doc: Long, tag: String): String?
