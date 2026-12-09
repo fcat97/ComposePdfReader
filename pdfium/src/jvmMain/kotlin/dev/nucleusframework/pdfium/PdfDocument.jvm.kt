@@ -56,7 +56,7 @@ internal actual class PdfDocument internal constructor(
             val values = PdfiumBridge.nPageBoxes(page) ?: return@withContext PageBoxes(null, null)
             fun box(offset: Int): PdfBox? = if (values[offset].isNaN()) null else
                 PdfBox(values[offset], values[offset + 1], values[offset + 2], values[offset + 3])
-            PageBoxes(box(0), box(4))
+            PageBoxes(box(0), box(4), box(8))
         } finally { PdfiumBridge.nClosePage(page) }
     }
 
@@ -268,8 +268,21 @@ internal sealed interface NativeSource {
     class File(val address: Long) : NativeSource
 }
 
-internal actual suspend fun openPdfDocument(path: String, password: String?): PdfDocument =
-    withContext(Pdfium.sharedDispatcher) {
+internal actual suspend fun openPdfDocument(path: String, password: String?): PdfDocument {
+    // The native open can't be interrupted, so a caller cancelled while it runs still gets to the
+    // end of it, and withContext then drops the finished document. Close it here, or its file
+    // stays open (and locked, on Windows) for the life of the process.
+    var opened: PdfDocument? = null
+    try {
+        return withContext(Pdfium.sharedDispatcher) { openPdfFile(path, password).also { opened = it } }
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        opened?.close()
+        throw cancelled
+    }
+}
+
+private fun openPdfFile(path: String, password: String?): PdfDocument =
+    run {
         val source = PdfiumBridge.nOpenFile(path)
         if (source == 0L) error("Unable to open PDF file")
         try {
