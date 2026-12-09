@@ -52,7 +52,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v5
 
       - name: Publish locally
-        run: ./gradlew :pdfium:publishToMavenLocal -PpublishVersion=160.0.8193.0-maktabah.2 --no-configuration-cache
+        run: ./gradlew :pdfium:publishToMavenLocal -PpublishVersion=160.0.8193.0-maktabah.3 --no-configuration-cache
 
       - name: Upload bundle
         uses: actions/upload-artifact@v4
